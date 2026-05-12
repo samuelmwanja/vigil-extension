@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigil — Keep Watch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink-0:   #0F1629;
+      --ink-1:   #161f3d;
+      --ink-2:   #1e2d52;
+      --text-primary:   #f0ece3;
+      --text-secondary: #a8a09a;
+      --text-muted:     #5e5a56;
+      --amber:    #F5A623;
+      --amber-dim: #c4811a;
+      --amber-glow: rgba(245,166,35,0.12);
+      --border:   rgba(240,236,227,0.07);
+      --border-em: rgba(245,166,35,0.25);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--ink-0);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── Particle Canvas ── */
+    #particles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .frame {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    /* ── Vigil mark ── */
+    .vigil-mark {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .flame-ring {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-em);
+      background: var(--amber-glow);
+      display: grid;
+      place-items: center;
+      position: relative;
+      animation: breathe 4s ease-in-out infinite;
+      overflow: hidden;
+    }
+
+    .flame-ring::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 1px solid rgba(245,166,35,0.08);
+      animation: breathe 4s ease-in-out infinite 0.5s;
+    }
+
+    .flame-ring img {
+      width: 80px;
+      height: 80px;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    .brand-name {
+      font-family: 'DM Serif Display', serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--amber);
+      opacity: 0.8;
+    }
+
+    /* ── Copy ── */
+    .site-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      line-height: 1.15;
+      color: var(--text-primary);
+      max-width: 520px;
+      margin-bottom: 1.25rem;
+    }
+
+    h1 em {
+      font-style: italic;
+      color: var(--amber);
+    }
+
+    .reason {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      max-width: 380px;
+      line-height: 1.7;
+      margin-bottom: 2.5rem;
+    }
+
+    .time-display {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+      margin-bottom: 3rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .time-display .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    /* ── Actions ── */
+    .actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .btn-override {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.75rem 2rem;
+      background: transparent;
+      border: 1px solid var(--border-em);
+      border-radius: 100px;
+      color: var(--amber);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    }
+
+    .btn-override:hover {
+      background: var(--amber-glow);
+      border-color: var(--amber);
+      transform: translateY(-1px);
+    }
+
+    .btn-override svg { flex-shrink: 0; }
+
+    .override-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      max-width: 300px;
+      line-height: 1.6;
+    }
+
+    /* ── Unlock expiry (shown when override active) ── */
+    .unlock-bar {
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 1.25rem;
+      background: rgba(245,166,35,0.08);
+      border: 1px solid var(--border-em);
+      border-radius: 100px;
+      font-size: 0.8rem;
+      color: var(--amber);
+    }
+
+    /* ── Divider ── */
+    .divider {
+      width: 1px;
+      height: 40px;
+      background: var(--border);
+      margin: 0.5rem 0;
+    }
+
+    /* ── Animations ── */
+    @keyframes breathe {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(1.04); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .frame > * {
+      animation: fadeUp 0.5s ease both;
+    }
+    .frame > *:nth-child(1) { animation-delay: 0s; }
+    .frame > *:nth-child(2) { animation-delay: 0.07s; }
+    .frame > *:nth-child(3) { animation-delay: 0.14s; }
+    .frame > *:nth-child(4) { animation-delay: 0.21s; }
+    .frame > *:nth-child(5) { animation-delay: 0.28s; }
+    .frame > *:nth-child(6) { animation-delay: 0.35s; }
+  </style>
+</head>
+<body>
+<canvas id="particles"></canvas>
+
+<div class="frame">
+
+  <div class="vigil-mark">
+    <div class="flame-ring">
+      <img src="icons/logo.png" alt="Vigil guard" />
+    </div>
+    <span class="brand-name">Vigil</span>
+  </div>
+
+  <p class="site-label" id="site-label">Reddit</p>
+
+  <h1 id="headline">Not <em>now.</em><br/>Time to focus.</h1>
+
+  <p class="reason" id="reason-text">
+    Reddit is blocked on weekdays so your attention stays where it matters.
+    The weekend is 2 days away — you're closer than you think.
+  </p>
+
+  <div class="time-display">
+    <span class="dot"></span>
+    <span id="clock"></span>
+    &nbsp;·&nbsp;
+    <span id="unlock-time"></span>
+  </div>
+
+  <div class="actions">
+    <div class="unlock-bar" id="unlock-bar">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+      <span>Unlocked — <span id="unlock-countdown"></span> remaining</span>
+    </div>
+
+    <button class="btn-override" id="btn-override">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2a10 10 0 1 0 10 10"/><path d="M22 2 12 12"/><path d="M17 2h5v5"/>
+      </svg>
+      Earn access — read the article
+    </button>
+
+    <p class="override-hint">
+      Read an article aloud in full to unlock 30 minutes of access.
+      Vigil will listen and evaluate your reading in real time.
+    </p>
+  </div>
+
+</div>
+
+<script src="blocked.js"></script>
+</body>
+</html>

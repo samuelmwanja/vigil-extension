@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "extensionPath": "/blocked.html?site=reddit"
+      }
+    },
+    "condition": {
+      "urlFilter": "*reddit.com*",
+      "resourceTypes": ["main_frame"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "extensionPath": "/blocked.html?site=reddit"
+      }
+    },
+    "condition": {
+      "urlFilter": "*redd.it*",
+      "resourceTypes": ["main_frame"]
+    }
+  }
+]

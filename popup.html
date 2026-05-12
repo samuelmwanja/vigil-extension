@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Vigil</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+    :root{
+      --base:#080e1d;
+      --surface:#0d1427;
+      --raised:#121c35;
+      --lift:#19253f;
+      --t1:#edeae2;
+      --t2:#8d95a8;
+      --t3:#47516a;
+      --amber:#f5a623;
+      --amber-s:rgba(245,166,35,.11);
+      --amber-b:rgba(245,166,35,.28);
+      --indigo:#818cf8;
+      --indigo-s:rgba(129,140,248,.11);
+      --indigo-b:rgba(129,140,248,.28);
+      --green:#34d399;
+      --green-s:rgba(52,211,153,.1);
+      --red:#f87171;
+      --red-s:rgba(248,113,113,.1);
+      --border:rgba(255,255,255,.055);
+    }
+
+    html,body{
+      width:380px;
+      background:var(--base);
+      color:var(--t1);
+      font-family:'Inter',sans-serif;
+      font-size:13px;
+      line-height:1.5;
+    }
+
+    /* ── Header ── */
+    .hdr{
+      padding:14px 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      background:linear-gradient(135deg,#0c1531 0%,#0d1427 100%);
+      border-bottom:1px solid var(--border);
+    }
+    .hdr-brand{display:flex;align-items:center;gap:10px}
+    .hdr-logo{
+      width:34px;height:34px;border-radius:50%;
+      border:1.5px solid var(--amber-b);
+      background:var(--amber-s);
+      overflow:hidden;
+      display:grid;place-items:center;
+      flex-shrink:0;
+    }
+    .hdr-logo img{width:32px;height:32px;object-fit:cover;border-radius:50%}
+    .hdr-name{
+      font-family:'DM Serif Display',serif;
+      font-size:1.05rem;
+      color:var(--t1);
+      letter-spacing:.01em;
+    }
+    .hdr-sub{font-size:.65rem;color:var(--t3);letter-spacing:.04em;margin-top:1px}
+    .live-dot{
+      width:7px;height:7px;border-radius:50%;
+      background:var(--green);
+      box-shadow:0 0 6px rgba(52,211,153,.5);
+      animation:blink 2.5s ease-in-out infinite;
+      flex-shrink:0;
+    }
+
+    /* ── Sections ── */
+    .section{padding:14px 18px;border-bottom:1px solid var(--border)}
+    .section-hd{
+      font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;
+      color:var(--t3);font-weight:600;margin-bottom:10px;
+      display:flex;align-items:center;gap:6px;
+    }
+    .section-hd::after{content:'';flex:1;height:1px;background:var(--border)}
+
+    /* ── Schedule Guard ── */
+    .guard-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .site-card{
+      background:var(--raised);
+      border:1px solid var(--border);
+      border-radius:10px;
+      padding:11px 12px;
+      display:flex;flex-direction:column;gap:7px;
+    }
+    .site-top{display:flex;align-items:center;justify-content:space-between}
+    .site-ico{font-size:1rem}
+    .site-nm{font-size:.78rem;font-weight:600;color:var(--t1)}
+    .site-sched{font-size:.63rem;color:var(--t3);line-height:1.4}
+    .pill{
+      display:inline-flex;align-items:center;gap:3px;
+      padding:2px 7px;border-radius:100px;
+      font-size:.6rem;font-weight:700;letter-spacing:.04em;
+      white-space:nowrap;
+    }
+    .pill-blocked{background:var(--red-s);color:var(--red);border:1px solid rgba(248,113,113,.2)}
+    .pill-open{background:var(--green-s);color:var(--green);border:1px solid rgba(52,211,153,.2)}
+    .pill-override{background:var(--amber-s);color:var(--amber);border:1px solid var(--amber-b)}
+
+    /* ── Focus Lock ── */
+    .focus-section{
+      padding:14px 18px;border-bottom:1px solid var(--border);
+      background:linear-gradient(180deg,rgba(129,140,248,.03) 0%,transparent 100%);
+    }
+    .focus-hd{
+      font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;
+      color:var(--indigo);font-weight:600;margin-bottom:12px;
+      display:flex;align-items:center;justify-content:space-between;
+    }
+    .focus-badge{
+      font-size:.58rem;font-weight:600;
+      background:var(--indigo-s);color:var(--indigo);
+      border:1px solid var(--indigo-b);
+      padding:1px 7px;border-radius:100px;letter-spacing:.06em;
+    }
+
+    /* URL rows */
+    .url-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+    .url-row{display:flex;align-items:center;gap:6px}
+    .url-icon{font-size:.85rem;flex-shrink:0;color:var(--t3)}
+    .url-input{
+      flex:1;background:var(--raised);border:1px solid var(--border);
+      border-radius:8px;padding:7px 10px;
+      color:var(--t1);font-size:.78rem;font-family:'Inter',sans-serif;
+      outline:none;transition:border-color .2s;
+    }
+    .url-input::placeholder{color:var(--t3)}
+    .url-input:focus{border-color:var(--indigo-b);background:var(--lift)}
+    .url-remove{
+      width:22px;height:22px;border-radius:50%;
+      background:transparent;border:1px solid var(--border);
+      color:var(--t3);cursor:pointer;font-size:.85rem;
+      display:grid;place-items:center;flex-shrink:0;
+      transition:all .15s;line-height:1;
+    }
+    .url-remove:hover{background:var(--red-s);border-color:var(--red);color:var(--red)}
+    .btn-add-site{
+      display:flex;align-items:center;gap:5px;
+      background:none;border:1px dashed var(--border);
+      border-radius:8px;padding:6px 10px;width:100%;
+      color:var(--t3);font-size:.72rem;font-family:'Inter',sans-serif;
+      cursor:pointer;transition:all .2s;
+    }
+    .btn-add-site:hover{border-color:var(--indigo-b);color:var(--indigo)}
+
+    /* Duration picker */
+    .dur-label{font-size:.62rem;color:var(--t3);margin-bottom:6px;font-weight:500}
+    .dur-grid{display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap}
+    .dur-preset{
+      background:var(--raised);border:1px solid var(--border);
+      border-radius:6px;color:var(--t2);font-size:.72rem;font-weight:500;
+      padding:5px 9px;cursor:pointer;font-family:'Inter',sans-serif;
+      transition:all .15s;
+    }
+    .dur-preset:hover{border-color:var(--indigo-b);color:var(--indigo)}
+    .dur-preset.sel{background:var(--indigo-s);border-color:var(--indigo-b);color:var(--indigo)}
+    .dur-custom-row{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+    .dur-custom{
+      background:var(--raised);border:1px solid var(--border);
+      border-radius:6px;color:var(--t1);font-size:.75rem;
+      padding:5px 8px;width:70px;outline:none;text-align:center;
+      font-family:'Inter',sans-serif;transition:border-color .2s;
+    }
+    .dur-custom:focus{border-color:var(--indigo-b)}
+    .dur-custom-label{font-size:.7rem;color:var(--t3)}
+
+    /* CTA */
+    .btn-focus-start{
+      width:100%;padding:10px;
+      background:linear-gradient(135deg,#5b5ef4,#818cf8);
+      border:none;border-radius:10px;
+      color:#fff;font-size:.82rem;font-weight:600;
+      font-family:'Inter',sans-serif;
+      cursor:pointer;letter-spacing:.02em;
+      transition:all .2s;
+      box-shadow:0 4px 18px rgba(99,102,241,.3);
+    }
+    .btn-focus-start:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(99,102,241,.4)}
+    .btn-focus-start:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+    /* Active Focus state */
+    #focus-active{display:none}
+    .focus-ring-wrap{
+      display:flex;flex-direction:column;align-items:center;
+      gap:4px;margin:4px 0 14px;
+    }
+    .ring-outer{
+      position:relative;width:110px;height:110px;
+    }
+    .ring-svg{width:110px;height:110px;transform:rotate(-90deg)}
+    .ring-track{fill:none;stroke:var(--indigo-s);stroke-width:6}
+    .ring-progress{
+      fill:none;stroke:url(#focusGrad);stroke-width:6;
+      stroke-linecap:round;
+      stroke-dasharray:314;stroke-dashoffset:0;
+      transition:stroke-dashoffset 1s linear;
+    }
+    .ring-center{
+      position:absolute;inset:0;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+    }
+    .ring-time{
+      font-size:1.2rem;font-weight:700;
+      color:var(--t1);letter-spacing:-.02em;
+      font-variant-numeric:tabular-nums;
+    }
+    .ring-sub{font-size:.55rem;color:var(--t3);letter-spacing:.06em;text-transform:uppercase}
+    .focus-allowed{
+      display:flex;flex-wrap:wrap;gap:5px;
+      justify-content:center;margin-bottom:12px;
+    }
+    .allowed-chip{
+      background:var(--indigo-s);border:1px solid var(--indigo-b);
+      border-radius:100px;padding:2px 9px;
+      font-size:.65rem;color:var(--indigo);font-weight:500;
+    }
+    .btn-focus-end{
+      width:100%;padding:9px;
+      background:transparent;border:1px solid rgba(248,113,113,.3);
+      border-radius:10px;color:var(--red);font-size:.8rem;font-weight:600;
+      font-family:'Inter',sans-serif;cursor:pointer;transition:all .2s;
+    }
+    .btn-focus-end:hover{background:var(--red-s)}
+
+    /* ── Footer ── */
+    .footer{
+      padding:10px 18px;
+      display:flex;align-items:center;justify-content:space-between;
+    }
+    .clock-time{
+      font-size:1.05rem;font-weight:300;letter-spacing:.05em;
+      color:var(--t1);font-variant-numeric:tabular-nums;
+    }
+    .clock-day{font-size:.65rem;color:var(--t3);margin-top:1px}
+
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    body{animation:fadeUp .22s ease both}
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-logo">
+      <img src="icons/logo.png" alt="Vigil"/>
+    </div>
+    <div>
+      <div class="hdr-name">Vigil</div>
+      <div class="hdr-sub">Keep watch over your time</div>
+    </div>
+  </div>
+  <div class="live-dot" title="Active"></div>
+</div>
+
+<!-- Schedule Guard -->
+<div class="section">
+  <div class="section-hd">Schedule Guard</div>
+  <div class="guard-grid">
+    <div class="site-card">
+      <div class="site-top">
+        <span class="site-ico">🟠</span>
+        <span class="pill pill-blocked" id="reddit-pill">—</span>
+      </div>
+      <div>
+        <div class="site-nm">Reddit</div>
+        <div class="site-sched">Blocked Mon–Fri</div>
+      </div>
+    </div>
+    <div class="site-card">
+      <div class="site-top">
+        <span class="site-ico">▶️</span>
+        <span class="pill pill-blocked" id="youtube-pill">—</span>
+      </div>
+      <div>
+        <div class="site-nm">YouTube</div>
+        <div class="site-sched">Blocked 1AM–4PM weekdays</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Focus Lock -->
+<div class="focus-section">
+  <div class="focus-hd">
+    Focus Lock
+    <span class="focus-badge" id="focus-status-badge">OFF</span>
+  </div>
+
+  <!-- Setup (when inactive) -->
+  <div id="focus-setup">
+    <div class="url-list" id="url-list">
+      <div class="url-row">
+        <span class="url-icon">🔒</span>
+        <input class="url-input" type="text" placeholder="kodekloud.com" id="url-0"/>
+      </div>
+    </div>
+    <button class="btn-add-site" id="btn-add-site">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      Add another site (max 3)
+    </button>
+
+    <div style="margin-top:12px">
+      <div class="dur-label">Duration</div>
+      <div class="dur-grid">
+        <button class="dur-preset" data-min="30">30m</button>
+        <button class="dur-preset sel" data-min="60">1h</button>
+        <button class="dur-preset" data-min="120">2h</button>
+        <button class="dur-preset" data-min="240">4h</button>
+      </div>
+      <div class="dur-custom-row">
+        <input class="dur-custom" type="number" id="custom-dur" placeholder="90" min="1" max="600"/>
+        <span class="dur-custom-label">minutes custom</span>
+      </div>
+    </div>
+
+    <button class="btn-focus-start" id="btn-focus-start">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:middle;margin-right:5px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+      Start Focus Session
+    </button>
+  </div>
+
+  <!-- Active state -->
+  <div id="focus-active">
+    <div class="focus-ring-wrap">
+      <div class="ring-outer">
+        <svg class="ring-svg" viewBox="0 0 110 110">
+          <defs>
+            <linearGradient id="focusGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#5b5ef4"/>
+              <stop offset="100%" stop-color="#a5b4fc"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-track" cx="55" cy="55" r="50"/>
+          <circle class="ring-progress" id="ring-progress" cx="55" cy="55" r="50"/>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-time" id="focus-countdown">—</div>
+          <div class="ring-sub">remaining</div>
+        </div>
+      </div>
+    </div>
+    <div class="focus-allowed" id="focus-allowed-chips"></div>
+    <button class="btn-focus-end" id="btn-focus-end">End Session Early</button>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <div>
+    <div class="clock-time" id="clock">—</div>
+    <div class="clock-day" id="clock-day">—</div>
+  </div>
+  <div class="live-dot"></div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
