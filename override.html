@@ -212,7 +212,7 @@
         <li>Vigil listens through your microphone. When it has heard enough of a paragraph, it ticks it off and moves you to the next one.</li>
         <li>You have to read <strong>every paragraph</strong>. Skipping or mumbling won't get you through.</li>
         <li id="rule-reward">When you finish, you get <strong>30 minutes</strong> of access to the blocked site.</li>
-        <li>Speech is processed by your browser. Vigil doesn't record or store any audio.</li>
+        <li>In Chrome, Google's speech service turns your voice into text. In Brave (or if Google can't be reached), Vigil uses its own offline engine and your voice never leaves this computer. Vigil never records or stores audio.</li>
       </ul>
     </div>
     <div class="mic-error" id="mic-error"></div>
@@ -220,7 +220,7 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
       Start reading aloud
     </button>
-    <p class="start-hint">Your browser will ask for microphone access.</p>
+    <p class="start-hint">Your browser will ask for microphone access. In Brave, the offline engine takes a few seconds to load the first time.</p>
   </div>
 
   <div id="reading-screen">
@@ -257,6 +257,7 @@
 </div>
 
 <script src="article.js"></script>
+<script src="offline-speech.js"></script>
 <script src="override.js"></script>
 </body>
 </html>

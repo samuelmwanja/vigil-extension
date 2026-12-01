@@ -57,7 +57,7 @@ When you're blocked, access isn't just *denied* — it's gated behind a real cog
 - **Focus Lock** — lock down all browsing to 1, 2, or 3 allowed sites for a custom duration
 - **Already-open tab enforcement** — tabs already open on blocked sites get redirected within 60 seconds
 - **Read-aloud override** — unlock 30 minutes of access by reading an article aloud; evaluated paragraph by paragraph at a 72% word-match threshold
-- **Real-time speech evaluation** — uses the browser's native Web Speech API (local only, nothing sent externally)
+- **Real-time speech evaluation**: in Chrome, uses the Web Speech API (Google's speech service). In Brave, or whenever Google's service can't be reached, Vigil switches to a bundled **offline engine** (Vosk, on-device) so your voice never leaves the computer. Vigil stores no audio
 - **End-of-session notification** — browser notification fires when a Focus Lock session expires
 - **Warm orange UI**: a light popup and blocked page that show what's locked, when it opens and how long is left
 
@@ -198,6 +198,9 @@ lock_web/
 ├── background.js          # Service worker: scheduling, Focus Lock, overrides
 ├── article.js             # Article text data store (for override challenge)
 ├── schedule.js            # Shared schedule model: defaults, isBlockedAt, nextChange, formatting
+├── offline-speech.js      # On-device speech recognition (Vosk) for Brave / no-Google fallback
+├── vendor/vosk/           # vosk-browser 0.0.8, patched for MV3 (see vendor/vosk/README.md)
+├── models/                # vosk-model-small-en-us-0.15 (offline English speech model)
 ├── theme.css              # Shared design tokens (warm light + orange)
 │
 ├── blocked.html           # Blocked page UI
@@ -444,7 +447,8 @@ const threshold = 0.72; // 72% — lower = easier, higher = harder
 | **Same-day windows only** | A block's end time must be after its start time; overnight windows (e.g. 10 PM – 2 AM) aren't supported. |
 | **Pre-opened tabs take up to 60s to catch** | Tabs opened just before blocking starts are caught on the next alarm cycle, not instantly. |
 | **Focus Lock allows up to 3 sites maximum** | Dynamic rule IDs 2001–2003 are reserved for 3 allow rules. Increasing to 4+ requires adding more IDs. |
-| **Speech recognition requires Chrome/Brave** | The Web Speech API (`SpeechRecognition`) is not available in Firefox. |
+| **Offline engine is less accurate than Google's** | Brave exposes `webkitSpeechRecognition` but removes the Google speech service behind it ([brave/brave-browser#2802](https://github.com/brave/brave-browser/issues/2802)), so Vigil uses its bundled Vosk model there. Read clearly; the small model is good enough for the 72% threshold but makes more mistakes than Google. |
+| **Extension size** | The offline speech model adds about 41 MB (`models/`). |
 | **Extension can be disabled by the user** | Vigil is a commitment device, not a lock. A determined user can always go to `chrome://extensions` and disable it. |
 | **No cross-device sync** | Override state and Focus Lock sessions are stored in `chrome.storage.local` — device-only, not synced across machines. |
 | **Microphone required for override** | If no microphone is available or permission is denied, the override challenge cannot be completed. |
@@ -526,6 +530,12 @@ node /path/to/vigil-tests.js
 - Custom mascot icon (grumpy medieval monk guard)
 - Midnight Vigil UI theme (deep navy + amber)
 - Manifest V3 with declarativeNetRequest
+
+### v1.3.0 — Offline speech for Brave
+- **New:** Bundled offline speech recognition (Vosk + small US-English model) so the read-aloud works in Brave
+- **New:** Chrome automatically falls back to the offline engine if Google's speech service can't be reached
+- **Fix:** No more silent endless "Listening" loop when the speech service fails
+- **Fix:** Privacy wording now says that Chrome's speech recognition uses Google's servers
 
 ### v1.2.0 — Editable schedule + orange redesign
 - **Changed:** Default schedule is now Mon–Fri 8:30 AM – 5:00 PM for both Reddit and YouTube; weekends fully open

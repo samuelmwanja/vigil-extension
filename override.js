@@ -96,18 +96,84 @@ document.getElementById('btn-go').addEventListener('click', finishAndGo);
 
 // ── Start reading ───────────────────────────────────────────────
 
-function startReading() {
-  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-    showStartError('This browser does not support speech recognition. Use Chrome (or Brave with Google speech services on).');
-    return;
-  }
+// Brave exposes webkitSpeechRecognition but strips the Google speech service
+// behind it, so it never returns words — only 'network' errors.
+let isBrave = false;
+if (navigator.brave && typeof navigator.brave.isBrave === 'function') {
+  navigator.brave.isBrave().then(v => { isBrave = !!v; }).catch(() => {});
+}
 
+// Which speech engine is running:
+//   'web'     — the browser's Web Speech API (Chrome: Google's servers, most accurate)
+//   'offline' — Vigil's bundled Vosk engine (on-device; used in Brave or as a fallback)
+let engine = null;
+
+function hasWebSpeech() {
+  return ('webkitSpeechRecognition' in window) || ('SpeechRecognition' in window);
+}
+
+function startReading() {
+  fatalError = null;
+  networkErrors = 0;
+  document.getElementById('mic-error').style.display = 'none';
   document.getElementById('start-screen').style.display = 'none';
   document.getElementById('reading-screen').style.display = 'block';
   document.getElementById('live-feedback').style.display = 'block';
 
-  activateParagraph(0);
-  startRecognition();
+  // Resume where you left off if a previous attempt stopped with an error.
+  activateParagraph(currentParaIndex);
+
+  if (isBrave || !hasWebSpeech()) startOffline();
+  else startRecognition();
+}
+
+// ── Offline engine ──────────────────────────────────────────────
+
+function startOffline(note) {
+  engine = 'offline';
+  clearTimeout(restartTimer);
+  restartTimer = null;
+  if (recognition) {
+    recognition.onend = recognition.onerror = recognition.onresult = recognition.onstart = null;
+    try { recognition.abort(); } catch (e) {}
+    recognition = null;
+  }
+  document.getElementById('fb-interim').textContent = note || 'Getting the offline speech engine ready…';
+
+  OfflineSpeech.start({
+    onStatus: (state) => {
+      if (state === 'loading') {
+        setMicState(false);
+        document.getElementById('mic-label').textContent = 'Loading speech model…';
+      } else {
+        isListening = true;
+        setMicState(true);
+        document.getElementById('fb-interim').textContent = 'Go ahead, start reading the highlighted paragraph.';
+      }
+    },
+    onPartial: handleInterim,
+    onResult: handleFinal,
+  }).catch((e) => {
+    if (fatalError) return;
+    fatalError = 'offline';
+    showFatal(e.message || String(e));
+  });
+}
+
+// Stop listening and send the reader back to the start screen with an explanation.
+function showFatal(message) {
+  clearTimeout(restartTimer);
+  restartTimer = null;
+  try { recognition && recognition.abort(); } catch (e) {}
+  OfflineSpeech.stop();
+  setMicState(false, true);
+  document.getElementById('live-feedback').style.display = 'none';
+  document.getElementById('reading-screen').style.display = 'none';
+  document.getElementById('start-screen').style.display = 'flex';
+  showStartError(message);
+  const label = document.querySelector('#btn-start');
+  label.lastChild.textContent = completedParas.size ? ' Try again (keeps your progress)' : ' Try again';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function activateParagraph(index) {
@@ -125,13 +191,16 @@ function activateParagraph(index) {
 
 const FATAL_ERRORS = {
   'not-allowed':         'Microphone access was blocked. Allow the microphone for this page (click the icon in the address bar), then reload.',
-  'service-not-allowed': 'Speech recognition is turned off in this browser. In Brave, turn on Google speech services, or use Chrome.',
+  'service-not-allowed': 'Speech recognition is turned off in this browser. Open this page in Google Chrome to do the read-aloud.',
   'audio-capture':       'No microphone was found. Plug one in or check your system sound settings, then reload.',
   'language-not-supported': 'Speech recognition for English (US) isn\'t available in this browser.',
 };
 
 let fatalError = null;
 let restartTimer = null;
+let networkErrors = 0;   // consecutive 'network' errors with no words heard
+let heardAnything = false;
+
 
 function isFinished() {
   return completedParas.size >= VIGIL_ARTICLE.paragraphs.length;
@@ -147,6 +216,7 @@ function scheduleRestart(delay) {
 }
 
 function startRecognition() {
+  engine = 'web';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   recognition = new SR();
   recognition.continuous = true;
@@ -164,10 +234,22 @@ function startRecognition() {
     console.warn('[Vigil] Speech error:', e.error);
     if (FATAL_ERRORS[e.error]) {
       fatalError = e.error;
-      setMicState(false, true);
-      document.getElementById('fb-interim').textContent = FATAL_ERRORS[e.error];
+      showFatal(FATAL_ERRORS[e.error]);
+      return;
     }
-    // Recoverable errors (e.g. 'network') are retried by onend.
+    if (e.error === 'network') {
+      networkErrors++;
+      // In Brave this fails on every attempt; elsewhere give a flaky connection a few tries.
+      const limit = (isBrave || !heardAnything) ? 2 : 5;
+      if (networkErrors >= limit) {
+        // The browser's speech service is unreachable (or missing, as in Brave):
+        // carry on with Vigil's own on-device engine instead of giving up.
+        startOffline('The browser\'s speech service isn\'t responding. Switching to Vigil\'s offline engine…');
+        return;
+      }
+      document.getElementById('fb-interim').textContent = 'Connection to the speech service dropped. Retrying…';
+    }
+    // Other recoverable errors are retried by onend.
   };
 
   recognition.onend = () => {
@@ -189,18 +271,28 @@ function startRecognition() {
       }
     }
 
-    if (interimText) {
-      document.getElementById('fb-interim').textContent = interimText;
-    }
-
-    if (finalText.trim()) {
-      accumulatedTranscript += ' ' + finalText.trim();
-      document.getElementById('fb-final').textContent = '…' + accumulatedTranscript.trim().slice(-120);
-      evaluateParagraph(accumulatedTranscript, currentParaIndex);
-    }
+    if (interimText) handleInterim(interimText);
+    if (finalText.trim()) handleFinal(finalText);
   };
 
   try { recognition.start(); } catch (e) { scheduleRestart(400); }
+}
+
+// ── Shared transcript handling (both engines) ───────────────────
+
+function handleInterim(text) {
+  heardAnything = true;
+  networkErrors = 0;
+  document.getElementById('fb-interim').textContent = text;
+}
+
+function handleFinal(text) {
+  heardAnything = true;
+  networkErrors = 0;
+  if (isFinished() || !text.trim()) return;
+  accumulatedTranscript += ' ' + text.trim();
+  document.getElementById('fb-final').textContent = '…' + accumulatedTranscript.trim().slice(-120);
+  evaluateParagraph(accumulatedTranscript, currentParaIndex);
 }
 
 // ── Evaluation engine ───────────────────────────────────────────
@@ -303,13 +395,16 @@ function setMicState(active, error = false) {
   dot.classList.toggle('listening', active);
   dot.classList.toggle('error', error);
   wave.classList.toggle('active', active);
-  label.textContent = error ? 'Mic unavailable' : active ? 'Listening' : 'Reconnecting\u2026';
+  label.textContent = error ? 'Mic unavailable'
+    : active ? (engine === 'offline' ? 'Listening (offline)' : 'Listening')
+    : 'Reconnecting\u2026';
 }
 
 // ── Completion ──────────────────────────────────────────────────
 
 function onArticleComplete() {
   clearTimeout(restartTimer);
+  OfflineSpeech.stop();
   if (recognition) {
     try { recognition.stop(); } catch(e){}
   }
