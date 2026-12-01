@@ -51,6 +51,44 @@ function buildArticle() {
 
 buildArticle();
 
+// ── Mode-specific copy ──────────────────────────────────────────
+// site=reddit|youtube → earn 30 minutes of access
+// site=schedule       → earn the right to apply a looser schedule
+
+const IS_SCHEDULE = SITE === 'schedule';
+const SITE_LABELS = { reddit: 'Reddit', youtube: 'YouTube' };
+
+document.getElementById('article-author').textContent = VIGIL_ARTICLE.author;
+document.getElementById('article-source').textContent = VIGIL_ARTICLE.source;
+
+if (IS_SCHEDULE) {
+  document.title = 'Vigil · Confirm schedule change';
+  document.getElementById('intro-eyebrow').textContent = 'Confirm your schedule change';
+  document.getElementById('intro-sub').innerHTML =
+    'You asked for more free time. Read this article out loud from start to finish, ' +
+    'and Vigil will apply your new schedule when you finish.';
+  document.getElementById('rule-reward').innerHTML =
+    'When you finish, your <strong>new schedule</strong> is applied. Close this tab to keep your current hours.';
+  document.getElementById('success-sub').textContent =
+    'You read the whole article. Your new schedule is ready to apply.';
+  document.getElementById('btn-go-label').textContent = 'Apply new schedule';
+
+  // Nothing to confirm? Say so instead of letting someone read for no reason.
+  chrome.storage.local.get('vigil_pending_schedule', ({ vigil_pending_schedule: pending }) => {
+    if (pending) return;
+    showStartError('No schedule change is waiting. Open the Vigil popup, edit your hours and save. Vigil will bring you back here if the change needs the read-aloud.');
+    document.getElementById('btn-start').disabled = true;
+  });
+} else if (SITE_LABELS[SITE]) {
+  document.getElementById('btn-go-label').textContent = `Go to ${SITE_LABELS[SITE]}: 30 minutes`;
+}
+
+function showStartError(text) {
+  const el = document.getElementById('mic-error');
+  el.textContent = text;
+  el.style.display = 'block';
+}
+
 // ── Start button wired up here (no inline onclick) ──────────────
 
 document.getElementById('btn-start').addEventListener('click', startReading);
@@ -60,7 +98,7 @@ document.getElementById('btn-go').addEventListener('click', finishAndGo);
 
 function startReading() {
   if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-    alert('Your browser does not support the Speech Recognition API.\nPlease use Chrome or Brave.');
+    showStartError('This browser does not support speech recognition. Use Chrome (or Brave with Google speech services on).');
     return;
   }
 
@@ -85,6 +123,29 @@ function activateParagraph(index) {
 
 // ── Speech recognition ──────────────────────────────────────────
 
+const FATAL_ERRORS = {
+  'not-allowed':         'Microphone access was blocked. Allow the microphone for this page (click the icon in the address bar), then reload.',
+  'service-not-allowed': 'Speech recognition is turned off in this browser. In Brave, turn on Google speech services, or use Chrome.',
+  'audio-capture':       'No microphone was found. Plug one in or check your system sound settings, then reload.',
+  'language-not-supported': 'Speech recognition for English (US) isn\'t available in this browser.',
+};
+
+let fatalError = null;
+let restartTimer = null;
+
+function isFinished() {
+  return completedParas.size >= VIGIL_ARTICLE.paragraphs.length;
+}
+
+// Restart from exactly one place (onend) so we never call start() twice.
+function scheduleRestart(delay) {
+  if (fatalError || isFinished() || restartTimer) return;
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    try { recognition.start(); } catch (e) { /* already running */ }
+  }, delay);
+}
+
 function startRecognition() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   recognition = new SR();
@@ -99,22 +160,20 @@ function startRecognition() {
   };
 
   recognition.onerror = (e) => {
-    if (e.error === 'no-speech') return;
-    console.error('[Vigil] Speech error:', e.error);
-    setMicState(false);
-    if (e.error !== 'aborted' && completedParas.size < VIGIL_ARTICLE.paragraphs.length) {
-      setTimeout(() => recognition.start(), 800);
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    console.warn('[Vigil] Speech error:', e.error);
+    if (FATAL_ERRORS[e.error]) {
+      fatalError = e.error;
+      setMicState(false, true);
+      document.getElementById('fb-interim').textContent = FATAL_ERRORS[e.error];
     }
+    // Recoverable errors (e.g. 'network') are retried by onend.
   };
 
   recognition.onend = () => {
     isListening = false;
-    setMicState(false);
-    if (completedParas.size < VIGIL_ARTICLE.paragraphs.length) {
-      setTimeout(() => {
-        try { recognition.start(); } catch(e) {}
-      }, 400);
-    }
+    if (!fatalError) setMicState(false);
+    scheduleRestart(400);
   };
 
   recognition.onresult = (event) => {
@@ -136,12 +195,12 @@ function startRecognition() {
 
     if (finalText.trim()) {
       accumulatedTranscript += ' ' + finalText.trim();
-      document.getElementById('fb-final').textContent = accumulatedTranscript.trim().slice(-120) + '…';
+      document.getElementById('fb-final').textContent = '…' + accumulatedTranscript.trim().slice(-120);
       evaluateParagraph(accumulatedTranscript, currentParaIndex);
     }
   };
 
-  recognition.start();
+  try { recognition.start(); } catch (e) { scheduleRestart(400); }
 }
 
 // ── Evaluation engine ───────────────────────────────────────────
@@ -237,38 +296,53 @@ function updateProgress() {
   document.getElementById('para-done').textContent = done;
 }
 
-function setMicState(active) {
+function setMicState(active, error = false) {
   const dot = document.getElementById('mic-dot');
   const label = document.getElementById('mic-label');
   const wave = document.getElementById('mic-wave');
-  if (active) {
-    dot.classList.add('listening');
-    label.textContent = 'Listening';
-    wave.classList.add('active');
-  } else {
-    dot.classList.remove('listening');
-    label.textContent = 'Reconnecting\u2026';
-    wave.classList.remove('active');
-  }
+  dot.classList.toggle('listening', active);
+  dot.classList.toggle('error', error);
+  wave.classList.toggle('active', active);
+  label.textContent = error ? 'Mic unavailable' : active ? 'Listening' : 'Reconnecting\u2026';
 }
 
 // ── Completion ──────────────────────────────────────────────────
 
 function onArticleComplete() {
+  clearTimeout(restartTimer);
   if (recognition) {
     try { recognition.stop(); } catch(e){}
   }
   document.getElementById('live-feedback').style.display = 'none';
+  setMicState(false);
+  document.getElementById('mic-label').textContent = 'Done';
   document.getElementById('success-overlay').classList.add('show');
 }
 
 function finishAndGo() {
+  const btn = document.getElementById('btn-go');
+  btn.disabled = true;
+
+  if (IS_SCHEDULE) {
+    chrome.runtime.sendMessage({ type: 'APPLY_PENDING_SCHEDULE' }, (response) => {
+      if (response && response.success) {
+        document.querySelector('.success-title').textContent = 'Schedule updated.';
+        document.getElementById('success-sub').textContent = 'Your new hours are live. You can close this tab.';
+        btn.style.display = 'none';
+        setTimeout(() => chrome.tabs.getCurrent(tab => tab && chrome.tabs.remove(tab.id)), 2500);
+      } else {
+        document.getElementById('success-sub').textContent = (response && response.error) || 'Something went wrong applying the schedule.';
+        btn.disabled = false;
+      }
+    });
+    return;
+  }
+
   chrome.runtime.sendMessage({ type: 'GRANT_OVERRIDE', site: SITE }, (response) => {
     if (response && response.success) {
-      const destination = SITE === 'reddit'
-        ? 'https://www.reddit.com'
-        : 'https://www.youtube.com';
-      window.location.href = destination;
+      window.location.href = SITE === 'youtube' ? 'https://www.youtube.com' : 'https://www.reddit.com';
+    } else {
+      btn.disabled = false;
     }
   });
 }

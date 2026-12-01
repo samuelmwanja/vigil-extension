@@ -1,516 +1,170 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vigil — Read the Article</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Vigil · Read aloud</title>
+  <link rel="icon" href="icons/icon48.png"/>
+  <link rel="stylesheet" href="theme.css"/>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --ink-0:   #0F1629;
-      --ink-1:   #161f3d;
-      --ink-2:   #1e2d52;
-      --text-primary:   #f0ece3;
-      --text-secondary: #a8a09a;
-      --text-muted:     #5e5a56;
-      --amber:    #F5A623;
-      --amber-dim: #c4811a;
-      --amber-glow: rgba(245,166,35,0.10);
-      --green:    #4ade80;
-      --green-dim: rgba(74,222,128,0.12);
-      --red:      #f87171;
-      --red-dim:  rgba(248,113,113,0.12);
-      --border:   rgba(240,236,227,0.07);
-      --border-em: rgba(245,166,35,0.25);
+    html,body{background:var(--bg);color:var(--ink);font-family:var(--body);-webkit-font-smoothing:antialiased}
+    body{
+      min-height:100vh;
+      background:
+        radial-gradient(700px 360px at 85% -10%,rgba(255,170,100,.28),transparent 60%),
+        radial-gradient(500px 300px at -10% 10%,rgba(255,214,170,.35),transparent 60%),
+        var(--bg);
     }
 
-    html, body {
-      min-height: 100%;
-      background: var(--ink-0);
-      color: var(--text-primary);
-      font-family: 'Inter', sans-serif;
+    /* Top bar */
+    .topbar{
+      position:sticky;top:0;z-index:20;
+      display:flex;align-items:center;justify-content:space-between;gap:16px;
+      padding:14px 28px;
+      background:rgba(255,247,239,.82);backdrop-filter:blur(12px);
+      border-bottom:1px solid var(--line);
+    }
+    .topbar-brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:18px;letter-spacing:-.02em}
+    .topbar-brand img{width:30px;height:30px;border-radius:10px;object-fit:cover;box-shadow:var(--shadow-btn)}
+
+    .progress-wrap{display:flex;align-items:center;gap:10px}
+    .ring-container{position:relative;width:40px;height:40px}
+    .ring-svg{width:40px;height:40px;transform:rotate(-90deg)}
+    .ring-bg{fill:none;stroke:var(--orange-soft);stroke-width:4}
+    .ring-fill{
+      fill:none;stroke:var(--orange);stroke-width:4;stroke-linecap:round;
+      stroke-dasharray:113.1;stroke-dashoffset:113.1;transition:stroke-dashoffset .6s ease;
+    }
+    .ring-pct{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--orange-deep)}
+    .progress-label{font-size:13px;color:var(--ink-2)}
+    .progress-label strong{color:var(--ink);font-weight:700}
+
+    .mic-status{
+      display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink-2);
+      background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+    }
+    .mic-dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
+    .mic-dot.listening{background:var(--orange);animation:mic-pulse 1.6s ease-in-out infinite}
+    .mic-dot.error{background:var(--red)}
+    @keyframes mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(242,106,27,.5)}50%{box-shadow:0 0 0 6px rgba(242,106,27,0)}}
+
+    /* Main */
+    .main{max-width:720px;margin:0 auto;padding:48px 24px 200px}
+    .intro{text-align:center;margin-bottom:34px}
+    .intro-eyebrow{
+      display:inline-block;margin-bottom:14px;
+      background:var(--orange-tint);color:var(--orange-deep);border:1px solid var(--orange-soft);
+      border-radius:999px;padding:5px 14px;font-size:12px;font-weight:700;letter-spacing:.04em;
+    }
+    .intro h1{font-family:var(--display);font-weight:800;font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.035em}
+    .intro-sub{max-width:520px;margin:14px auto 0;font-size:16px;line-height:1.6;color:var(--ink-2)}
+    .intro-sub strong{color:var(--ink)}
+    .article-meta{display:flex;justify-content:center;gap:18px;margin-top:16px;font-size:13px;color:var(--ink-3)}
+    .article-meta span{display:flex;align-items:center;gap:6px}
+
+    /* Start screen */
+    #start-screen{display:flex;flex-direction:column;align-items:center;gap:16px}
+    .rules-card{
+      width:100%;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);
+      box-shadow:var(--shadow);padding:26px 28px;
+    }
+    .rules-card h3{font-family:var(--display);font-weight:700;font-size:19px;letter-spacing:-.01em;margin-bottom:14px}
+    .rules-list{list-style:none;display:flex;flex-direction:column;gap:12px;counter-reset:rule}
+    .rules-list li{
+      counter-increment:rule;position:relative;padding-left:38px;
+      font-size:14.5px;line-height:1.55;color:var(--ink-2);
+    }
+    .rules-list li::before{
+      content:counter(rule);position:absolute;left:0;top:-1px;
+      width:26px;height:26px;border-radius:9px;display:grid;place-items:center;
+      background:var(--orange-tint);color:var(--orange-deep);font-weight:700;font-size:12.5px;
+    }
+    .rules-list strong{color:var(--ink)}
+    .btn-start{padding:15px 30px;font-size:15.5px;margin-top:6px}
+    .start-hint{font-size:12.5px;color:var(--ink-3)}
+    .mic-error{
+      display:none;width:100%;
+      background:var(--red-soft);color:#8E2525;border:1px solid #F3C9C6;
+      border-radius:var(--r);padding:14px 18px;font-size:14px;line-height:1.55;
     }
 
-    /* ── Top bar ── */
-    .topbar {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      z-index: 100;
-      background: rgba(15,22,41,0.95);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      padding: 0 2rem;
-      height: 60px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
+    /* Reading */
+    #reading-screen{display:none}
+    .article-body{display:flex;flex-direction:column;gap:12px}
+    .para-block{
+      position:relative;padding:18px 52px 18px 22px;border-radius:var(--r);
+      background:rgba(255,255,255,.55);border:1px solid transparent;
+      transition:all .35s ease;opacity:.45;
     }
-
-    .topbar-brand {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      font-family: 'DM Serif Display', serif;
-      font-size: 1rem;
-      color: var(--amber);
+    .para-block.active{
+      opacity:1;background:#fff;border-color:var(--orange-soft);
+      box-shadow:0 14px 40px -16px rgba(242,106,27,.35),0 0 0 4px var(--orange-tint);
     }
-
-    .topbar-brand svg { width: 18px; height: 18px; }
-
-    /* ── Progress ring ── */
-    .progress-wrap {
-      position: fixed;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 110;
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
+    .para-block.done{opacity:.8;background:rgba(225,244,234,.55);border-color:transparent}
+    .para-num{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
+    .para-block.active .para-num{color:var(--orange-deep)}
+    .para-text{font-size:17px;line-height:1.75;color:var(--ink-2)}
+    .para-block.active .para-text{color:var(--ink);font-size:19px}
+    .para-block.done .para-text{color:var(--ink-2)}
+    .para-check{
+      position:absolute;top:18px;right:18px;color:var(--green);
+      opacity:0;transform:scale(.5);transition:all .3s cubic-bezier(.2,1.4,.4,1);
     }
+    .para-block.done .para-check{opacity:1;transform:none}
 
-    .ring-container {
-      position: relative;
-      width: 40px;
-      height: 40px;
+    /* Live feedback */
+    .live-feedback{
+      position:fixed;left:0;right:0;bottom:18px;z-index:30;
+      display:flex;justify-content:center;padding:0 18px;pointer-events:none;
     }
-
-    .ring-svg {
-      width: 40px;
-      height: 40px;
-      transform: rotate(-90deg);
+    .feedback-inner{
+      pointer-events:auto;width:100%;max-width:720px;margin:0 auto;
+      background:rgba(42,26,14,.94);backdrop-filter:blur(10px);color:#fff;
+      border-radius:20px;padding:14px 18px;display:flex;flex-direction:column;gap:8px;
+      box-shadow:0 20px 50px -14px rgba(42,26,14,.5);
     }
+    .feedback-row{display:flex;align-items:center;gap:12px;min-height:24px}
+    .feedback-label{width:58px;flex-shrink:0;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.45)}
+    .feedback-text{flex:1;font-size:13.5px;color:rgba(255,255,255,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .feedback-text.interim{color:#FFC596;font-style:italic}
+    .eval-badge{flex-shrink:0;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700}
+    .eval-badge.ok{background:rgba(66,200,140,.18);color:#6EE7B0}
+    .eval-badge.warn{background:rgba(255,154,77,.2);color:#FFB27A}
+    .eval-badge.idle{background:rgba(255,255,255,.08);color:rgba(255,255,255,.55)}
+    .mic-wave{display:flex;align-items:center;gap:3px;height:18px;flex-shrink:0}
+    .mic-wave span{width:3px;border-radius:2px;background:var(--orange-2);opacity:.3;animation:wave 1s ease-in-out infinite paused}
+    .mic-wave.active span{opacity:1;animation-play-state:running}
+    .mic-wave span:nth-child(1){height:6px}
+    .mic-wave span:nth-child(2){height:14px;animation-delay:.15s}
+    .mic-wave span:nth-child(3){height:10px;animation-delay:.3s}
+    .mic-wave span:nth-child(4){height:14px;animation-delay:.15s}
+    .mic-wave span:nth-child(5){height:6px}
+    @keyframes wave{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1.2)}}
 
-    .ring-bg { fill: none; stroke: rgba(245,166,35,0.15); stroke-width: 3; }
-    .ring-fill {
-      fill: none;
-      stroke: var(--amber);
-      stroke-width: 3;
-      stroke-linecap: round;
-      stroke-dasharray: 113;
-      stroke-dashoffset: 113;
-      transition: stroke-dashoffset 0.4s ease;
+    /* Success */
+    #success-overlay{
+      position:fixed;inset:0;z-index:50;display:none;
+      flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;
+      background:rgba(255,247,239,.94);backdrop-filter:blur(8px);
+      animation:fadeIn .3s ease both;
     }
-
-    .ring-pct {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.55rem;
-      font-weight: 600;
-      color: var(--amber);
-      letter-spacing: -0.02em;
+    #success-overlay.show{display:flex}
+    .success-icon{
+      width:88px;height:88px;border-radius:28px;display:grid;place-items:center;color:#fff;
+      background:var(--grad);box-shadow:0 18px 40px -12px rgba(242,106,27,.6);
+      animation:pop .5s cubic-bezier(.2,1.4,.4,1) both;
     }
-
-    .progress-label {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-    }
-    .progress-label strong { color: var(--text-primary); font-weight: 500; }
-
-    /* ── Mic status ── */
-    .mic-status {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .mic-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--text-muted);
-      transition: background 0.3s;
-    }
-
-    .mic-dot.listening {
-      background: var(--green);
-      animation: mic-pulse 1s ease-in-out infinite;
-    }
-
-    @keyframes mic-pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0.4); }
-      50% { box-shadow: 0 0 0 5px rgba(74,222,128,0); }
-    }
-
-    /* ── Main layout ── */
-    .main {
-      padding-top: 80px;
-      padding-bottom: 180px;
-      max-width: 680px;
-      margin: 0 auto;
-      padding-left: 2rem;
-      padding-right: 2rem;
-    }
-
-    /* ── Intro header ── */
-    .intro {
-      text-align: center;
-      padding: 2.5rem 0 2rem;
-    }
-
-    .intro-eyebrow {
-      font-size: 0.7rem;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--amber);
-      opacity: 0.8;
-      margin-bottom: 1rem;
-    }
-
-    .intro h1 {
-      font-family: 'DM Serif Display', serif;
-      font-size: clamp(1.5rem, 4vw, 2.2rem);
-      line-height: 1.2;
-      margin-bottom: 0.75rem;
-    }
-
-    .intro-sub {
-      font-size: 0.875rem;
-      color: var(--text-secondary);
-      line-height: 1.7;
-      max-width: 460px;
-      margin: 0 auto;
-    }
-
-    .article-meta {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      margin-top: 1.5rem;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-    }
-
-    .article-meta span { display: flex; align-items: center; gap: 0.35rem; }
-
-    /* ── Start screen ── */
-    #start-screen {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1.25rem;
-      padding: 2rem 0;
-    }
-
-    .rules-card {
-      width: 100%;
-      max-width: 460px;
-      background: var(--ink-1);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.5rem;
-    }
-
-    .rules-card h3 {
-      font-size: 0.75rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--amber);
-      margin-bottom: 1rem;
-      opacity: 0.8;
-    }
-
-    .rules-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-    }
-
-    .rules-list li {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      line-height: 1.5;
-    }
-
-    .rules-list li::before {
-      content: '—';
-      color: var(--amber);
-      opacity: 0.6;
-      flex-shrink: 0;
-      margin-top: 0.05em;
-    }
-
-    .btn-start {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.85rem 2.5rem;
-      background: var(--amber);
-      border-radius: 100px;
-      border: none;
-      color: var(--ink-0);
-      font-family: 'Inter', sans-serif;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      letter-spacing: 0.02em;
-      transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
-      box-shadow: 0 4px 24px rgba(245,166,35,0.25);
-    }
-
-    .btn-start:hover {
-      background: #fbb63a;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 32px rgba(245,166,35,0.35);
-    }
-
-    /* ── Reading screen ── */
-    #reading-screen { display: none; }
-
-    /* ── Paragraphs ── */
-    .article-body {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-      margin-top: 0.5rem;
-    }
-
-    .para-block {
-      padding: 1.25rem 1.5rem;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--ink-1);
-      transition: border-color 0.3s, background 0.3s;
-      position: relative;
-    }
-
-    .para-block.active {
-      border-color: var(--amber);
-      background: rgba(245,166,35,0.04);
-    }
-
-    .para-block.done {
-      border-color: rgba(74,222,128,0.25);
-      background: rgba(74,222,128,0.04);
-    }
-
-    .para-block.done .para-check {
-      opacity: 1;
-    }
-
-    .para-num {
-      font-size: 0.65rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 0.5rem;
-    }
-
-    .para-text {
-      font-size: 0.975rem;
-      line-height: 1.8;
-      color: var(--text-secondary);
-      font-weight: 300;
-    }
-
-    .para-block.active .para-text {
-      color: var(--text-primary);
-    }
-
-    .para-block.done .para-text {
-      color: var(--text-secondary);
-    }
-
-    .para-check {
-      position: absolute;
-      top: 1rem;
-      right: 1rem;
-      opacity: 0;
-      transition: opacity 0.3s;
-      color: var(--green);
-    }
-
-    /* ── Live transcript feedback ── */
-    .live-feedback {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 50;
-      background: rgba(15,22,41,0.97);
-      backdrop-filter: blur(16px);
-      border-top: 1px solid var(--border);
-      padding: 1rem 2rem;
-    }
-
-    .feedback-inner {
-      max-width: 680px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .feedback-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 1rem;
-    }
-
-    .feedback-label {
-      font-size: 0.65rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      flex-shrink: 0;
-      padding-top: 0.1rem;
-      min-width: 80px;
-    }
-
-    .feedback-text {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      line-height: 1.6;
-      min-height: 1.4em;
-      flex: 1;
-    }
-
-    .feedback-text.interim {
-      color: var(--amber);
-      font-style: italic;
-    }
-
-    .eval-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.2rem 0.75rem;
-      border-radius: 100px;
-      font-size: 0.75rem;
-      font-weight: 500;
-    }
-
-    .eval-badge.ok   { background: var(--green-dim); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
-    .eval-badge.warn { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(248,113,113,0.2); }
-    .eval-badge.idle { background: var(--ink-2); color: var(--text-muted); border: 1px solid var(--border); }
-
-    .mic-wave {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      height: 20px;
-    }
-
-    .mic-wave span {
-      display: block;
-      width: 3px;
-      background: var(--amber);
-      border-radius: 2px;
-      animation: wave 1s ease-in-out infinite;
-      opacity: 0;
-    }
-
-    .mic-wave span:nth-child(1) { animation-delay: 0s; height: 6px; }
-    .mic-wave span:nth-child(2) { animation-delay: 0.15s; height: 14px; }
-    .mic-wave span:nth-child(3) { animation-delay: 0.3s; height: 10px; }
-    .mic-wave span:nth-child(4) { animation-delay: 0.15s; height: 14px; }
-    .mic-wave span:nth-child(5) { animation-delay: 0s; height: 6px; }
-
-    .mic-wave.active span { opacity: 1; }
-
-    @keyframes wave {
-      0%, 100% { transform: scaleY(0.6); }
-      50% { transform: scaleY(1); }
-    }
-
-    /* ── Success overlay ── */
-    #success-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 200;
-      background: rgba(15,22,41,0.97);
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      gap: 1.5rem;
-      padding: 2rem;
-      animation: fadeIn 0.5s ease;
-    }
-
-    #success-overlay.show { display: flex; }
-
-    .success-icon {
-      width: 80px;
-      height: 80px;
-      border-radius: 50%;
-      background: var(--green-dim);
-      border: 1px solid rgba(74,222,128,0.3);
-      display: grid;
-      place-items: center;
-      animation: pop 0.4s cubic-bezier(0.34,1.56,0.64,1) 0.1s both;
-    }
-
-    @keyframes pop {
-      from { transform: scale(0); opacity: 0; }
-      to   { transform: scale(1); opacity: 1; }
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    .success-title {
-      font-family: 'DM Serif Display', serif;
-      font-size: 2rem;
-      color: var(--text-primary);
-    }
-
-    .success-sub {
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-      max-width: 340px;
-      line-height: 1.7;
-    }
-
-    .btn-go {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.85rem 2.5rem;
-      background: var(--amber);
-      border-radius: 100px;
-      border: none;
-      color: var(--ink-0);
-      font-family: 'Inter', sans-serif;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s, transform 0.15s;
-      box-shadow: 0 4px 24px rgba(245,166,35,0.25);
-    }
-
-    .btn-go:hover {
-      background: #fbb63a;
-      transform: translateY(-2px);
-    }
+    @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+    @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+    .success-title{font-family:var(--display);font-weight:800;font-size:44px;letter-spacing:-.035em}
+    .success-sub{max-width:440px;font-size:16px;line-height:1.6;color:var(--ink-2)}
+    .btn-go{padding:14px 28px;font-size:15px;margin-top:8px}
   </style>
 </head>
 <body>
 
-<!-- ── Top bar ── -->
 <div class="topbar">
-  <div class="topbar-brand">
-    <img src="icons/logo.png" alt="Vigil" style="width:28px;height:28px;object-fit:cover;border-radius:50%;flex-shrink:0;" />
-    Vigil
-  </div>
+  <div class="topbar-brand"><img src="icons/logo.png" alt=""/> Vigil</div>
 
   <div class="progress-wrap">
     <div class="ring-container">
@@ -520,9 +174,7 @@
       </svg>
       <div class="ring-pct" id="ring-pct">0%</div>
     </div>
-    <div class="progress-label">
-      <strong id="para-done">0</strong> / <span id="para-total">0</span> paragraphs
-    </div>
+    <div class="progress-label"><strong id="para-done">0</strong> / <span id="para-total">0</span> paragraphs</div>
   </div>
 
   <div class="mic-status">
@@ -531,82 +183,76 @@
   </div>
 </div>
 
-<!-- ── Main content ── -->
 <div class="main">
 
   <div class="intro">
-    <p class="intro-eyebrow">Override Challenge</p>
+    <p class="intro-eyebrow" id="intro-eyebrow">Read-aloud challenge</p>
     <h1 id="article-title">How to Fight Your Phone Idolatry</h1>
-    <p class="intro-sub">
-      Read this article aloud from start to finish. Vigil listens and evaluates your reading in real time.
-      Complete it and earn <strong>30 minutes</strong> of access.
+    <p class="intro-sub" id="intro-sub">
+      Read this article out loud from start to finish. Vigil listens and checks each paragraph as you go.
+      Finish it and you earn <strong>30 minutes</strong> of access.
     </p>
     <div class="article-meta">
       <span>
-        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        Brett McCracken
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span id="article-author">Brett McCracken</span>
       </span>
       <span>
-        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 0 3-3h7z"/></svg>
-        The Gospel Coalition
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 0 3-3h7z"/></svg>
+        <span id="article-source">The Gospel Coalition</span>
       </span>
     </div>
   </div>
 
-  <!-- Start screen -->
   <div id="start-screen">
     <div class="rules-card">
-      <h3>How this works</h3>
+      <h3>How it works</h3>
       <ul class="rules-list">
-        <li>Read each paragraph out loud, clearly and at normal pace.</li>
-        <li>Vigil listens via your microphone and highlights each paragraph as you complete it.</li>
-        <li>You must read the entire article — skipping or mumbling won't work.</li>
-        <li>On completion, you receive <strong style="color:var(--text-primary)">30 minutes</strong> of access to the blocked site.</li>
-        <li>Your microphone is used locally only — nothing is recorded or sent anywhere.</li>
+        <li>Read each highlighted paragraph <strong>out loud</strong>, clearly and at a normal pace.</li>
+        <li>Vigil listens through your microphone. When it has heard enough of a paragraph, it ticks it off and moves you to the next one.</li>
+        <li>You have to read <strong>every paragraph</strong>. Skipping or mumbling won't get you through.</li>
+        <li id="rule-reward">When you finish, you get <strong>30 minutes</strong> of access to the blocked site.</li>
+        <li>Speech is processed by your browser. Vigil doesn't record or store any audio.</li>
       </ul>
     </div>
-    <button class="btn-start" id="btn-start">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-      Begin reading aloud
+    <div class="mic-error" id="mic-error"></div>
+    <button class="btn btn-primary btn-start" id="btn-start">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+      Start reading aloud
     </button>
-    <p style="font-size:0.75rem;color:var(--text-muted)">Browser will ask for microphone permission</p>
+    <p class="start-hint">Your browser will ask for microphone access.</p>
   </div>
 
-  <!-- Reading screen -->
   <div id="reading-screen">
     <div class="article-body" id="article-body"></div>
   </div>
 
 </div>
 
-<!-- ── Live feedback bar ── -->
 <div class="live-feedback" id="live-feedback" style="display:none">
   <div class="feedback-inner">
     <div class="feedback-row">
       <span class="feedback-label">Hearing</span>
       <span class="feedback-text interim" id="fb-interim">—</span>
-      <div class="mic-wave" id="mic-wave">
-        <span></span><span></span><span></span><span></span><span></span>
-      </div>
+      <div class="mic-wave" id="mic-wave"><span></span><span></span><span></span><span></span><span></span></div>
     </div>
     <div class="feedback-row">
-      <span class="feedback-label">Match</span>
+      <span class="feedback-label">Heard</span>
       <span class="feedback-text" id="fb-final">—</span>
       <span class="eval-badge idle" id="eval-badge">Listening…</span>
     </div>
   </div>
 </div>
 
-<!-- ── Success overlay ── -->
 <div id="success-overlay">
   <div class="success-icon">
-    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
   </div>
   <h2 class="success-title">Well done.</h2>
-  <p class="success-sub">You've read the article. You have 30 minutes of access — use it with intention.</p>
-  <button class="btn-go" id="btn-go">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-    Go — 30 min unlocked
+  <p class="success-sub" id="success-sub">You read the whole article. You have 30 minutes. Use them on purpose.</p>
+  <button class="btn btn-primary btn-go" id="btn-go">
+    <span id="btn-go-label">Go: 30 minutes unlocked</span>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
   </button>
 </div>
 

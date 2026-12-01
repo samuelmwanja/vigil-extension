@@ -43,7 +43,7 @@ When you're blocked, access isn't just *denied* — it's gated behind a real cog
 
 | System | What it does | When it's active |
 |---|---|---|
-| **Schedule Guard** | Blocks Reddit and YouTube on a fixed time schedule | Automatically, based on day & time |
+| **Schedule Guard** | Blocks Reddit and YouTube during the days and hours you set | Automatically, based on day & time |
 | **Focus Lock** | Blocks everything except 1–3 sites you choose | Manually, for a set duration you pick |
 
 ---
@@ -51,14 +51,15 @@ When you're blocked, access isn't just *denied* — it's gated behind a real cog
 ## Features
 
 - **Browser-level blocking** via `declarativeNetRequest` — survives page refreshes and tab restores
-- **Reddit schedule** — blocked Monday–Friday, fully open weekends
-- **YouTube schedule** — blocked Monday–Friday 1:00 AM to 4:00 PM
+- **Editable schedule**: by default Reddit and YouTube are blocked Monday–Friday, 8:30 AM – 5:00 PM, and fully open on weekends. Change the days and hours from the popup.
+- **Earned loosening**: making the schedule stricter saves instantly. Anything that gives you more free time (fewer days, shorter hours, turning a block off) only applies after you finish the read-aloud challenge.
+- **On-the-minute switching**: an alarm fires exactly when a block starts or ends (with a 60-second check as a safety net).
 - **Focus Lock** — lock down all browsing to 1, 2, or 3 allowed sites for a custom duration
 - **Already-open tab enforcement** — tabs already open on blocked sites get redirected within 60 seconds
 - **Read-aloud override** — unlock 30 minutes of access by reading an article aloud; evaluated paragraph by paragraph at a 72% word-match threshold
 - **Real-time speech evaluation** — uses the browser's native Web Speech API (local only, nothing sent externally)
 - **End-of-session notification** — browser notification fires when a Focus Lock session expires
-- **Premium popup UI** — live status dashboard with countdown ring and schedule status indicators
+- **Warm orange UI**: a light popup and blocked page that show what's locked, when it opens and how long is left
 
 ---
 
@@ -100,17 +101,21 @@ When you're blocked, access isn't just *denied* — it's gated behind a real cog
 
 ### Schedule Guard
 
-Schedule Guard runs automatically — no setup needed. It enforces two fixed schedules:
+Schedule Guard runs automatically. Out of the box:
 
-**Reddit**
-- Blocked: Monday through Friday (all hours)
-- Open: Saturday and Sunday
+| Site | Locked | Open |
+|---|---|---|
+| Reddit | Mon–Fri, 8:30 AM – 5:00 PM | Weekday evenings/mornings and all weekend |
+| YouTube | Mon–Fri, 8:30 AM – 5:00 PM | Weekday evenings/mornings and all weekend |
 
-**YouTube**
-- Blocked: Monday through Friday, 1:00 AM — 4:00 PM
-- Open: After 4:00 PM on weekdays, and all weekend
+**Editing the schedule:** open the popup, click **Edit** next to *Schedule*, and pick the days, the start and end time, or switch a site's block off. Click **Save schedule**:
 
-The blocked page tells you exactly how long until the site unlocks. During blocked hours, the only way in is the [Override Challenge](#override-challenge).
+- If the new schedule blocks **at least everything** the old one did (more days, earlier start, later end), it applies right away.
+- If it **loosens** anything, Vigil keeps it as a *pending* change and opens the read-aloud challenge. The change applies only when you finish reading. Close the tab to keep your current hours, or discard the pending change from the popup.
+
+Blocks start at the start time and end at the end time on the same day (overnight windows aren't supported).
+
+The blocked page tells you exactly when the site opens and how long is left. During blocked hours, the only way in is the [Override Challenge](#override-challenge).
 
 ---
 
@@ -175,11 +180,11 @@ The popup (click the Vigil toolbar icon) shows:
 
 | Element | Description |
 |---|---|
-| **Live clock** | Current time + day of week |
-| **Reddit pill** | `Blocked` / `Open` / `Override` |
-| **YouTube pill** | `Blocked` / `Open` / `Override` |
-| **Focus Lock section** | Setup form (when inactive) or countdown ring (when active) |
-| **Live dot** | Pulsing green dot confirms the extension is active |
+| **Clock** | Current time + day of week |
+| **Headline** | "You're free", "Focus hours" or "Locked in", plus when the next change happens |
+| **Schedule card** | Each site's hours, `Locked` / `Open` / `Unlocked` pill, and when it next opens or locks |
+| **Edit** | Opens the schedule editor (days, start/end time, on/off per site) |
+| **Focus Lock card** | Setup form (when inactive) or countdown ring (when active) |
 
 ---
 
@@ -192,6 +197,8 @@ lock_web/
 ├── manifest.json          # Extension config (MV3)
 ├── background.js          # Service worker: scheduling, Focus Lock, overrides
 ├── article.js             # Article text data store (for override challenge)
+├── schedule.js            # Shared schedule model: defaults, isBlockedAt, nextChange, formatting
+├── theme.css              # Shared design tokens (warm light + orange)
 │
 ├── blocked.html           # Blocked page UI
 ├── blocked.js             # Blocked page logic (clock, countdown, redirect)
@@ -289,8 +296,9 @@ User speaks → SpeechRecognition (continuous, interim results)
 
 The service worker (`background.js`) is the brain of Vigil. It:
 
-- Runs `updateRules()` on install, browser startup, and every 60 seconds via `vigil_check` alarm
-- Manages static ruleset enable/disable based on `shouldBlockReddit()` / `shouldBlockYouTube()`
+- Runs `updateRules()` on install, browser startup, every 60 seconds via the `vigil_check` alarm, and exactly at the next schedule boundary via the `vigil_boundary` alarm
+- Enables or disables the static rulesets based on the stored schedule (`vigil_schedule`) via `VigilSchedule.isBlockedAt()`
+- Handles `SAVE_SCHEDULE` (applies stricter schedules, parks looser ones in `vigil_pending_schedule`), `APPLY_PENDING_SCHEDULE` (sent by the override page after the read-aloud) and `CANCEL_PENDING_SCHEDULE`
 - Manages dynamic rules for Focus Lock
 - Handles all `chrome.runtime.onMessage` calls from the popup and override page
 - Redirects already-open tabs when blocking activates
@@ -345,26 +353,13 @@ Vigil requires these permissions. Here's exactly why each is needed:
 
 ## Blocking Schedules Reference
 
-### Reddit
-
-| Day | Status |
-|---|---|
-| Monday | 🔴 Blocked (all hours) |
-| Tuesday | 🔴 Blocked (all hours) |
-| Wednesday | 🔴 Blocked (all hours) |
-| Thursday | 🔴 Blocked (all hours) |
-| Friday | 🔴 Blocked (all hours) |
-| Saturday | 🟢 Open |
-| Sunday | 🟢 Open |
-
-### YouTube
+Default schedule (editable from the popup). It applies to both Reddit and YouTube:
 
 | Time window | Status |
 |---|---|
-| Mon–Fri, 12:00 AM | 🟢 Open |
-| Mon–Fri, 1:00 AM | 🔴 Blocked |
-| Mon–Fri, 2:00 AM – 3:59 PM | 🔴 Blocked |
-| Mon–Fri, 4:00 PM | 🟢 Open |
+| Mon–Fri, 12:00 AM – 8:29 AM | 🟢 Open |
+| Mon–Fri, 8:30 AM – 4:59 PM | 🔴 Blocked |
+| Mon–Fri, 5:00 PM onward | 🟢 Open |
 | Sat–Sun, any hour | 🟢 Open |
 
 ---
@@ -391,23 +386,13 @@ Vigil uses several layers to make accidental bypassing difficult:
 
 ### Change the blocking schedule
 
-Edit `background.js`:
+Use the schedule editor in the popup. To change the **defaults** (used on first install and by *Reset*), edit `VIGIL_DEFAULT_SCHEDULE` in `schedule.js`. Times are minutes after midnight and days are 0 (Sun) to 6 (Sat):
 
 ```js
-// Reddit: change which days are blocked
-function shouldBlockReddit() {
-  // Currently: all weekdays (1-5)
-  // To block only Mon/Tue/Wed: return [1,2,3].includes(getLocalTime().dayOfWeek);
-  return isWeekday(getLocalTime().dayOfWeek);
-}
-
-// YouTube: change the blocked hours
-function shouldBlockYouTube() {
-  const { dayOfWeek, hour } = getLocalTime();
-  // Currently: 1am (hour 1) to 4pm (hour 16, exclusive)
-  // To block 9am-6pm: return isWeekday(dayOfWeek) && hour >= 9 && hour < 18;
-  return isWeekday(dayOfWeek) && hour >= 1 && hour < 16;
-}
+const VIGIL_DEFAULT_SCHEDULE = {
+  reddit:  { enabled: true, days: [1, 2, 3, 4, 5], start: 8 * 60 + 30, end: 17 * 60 },
+  youtube: { enabled: true, days: [1, 2, 3, 4, 5], start: 8 * 60 + 30, end: 17 * 60 },
+};
 ```
 
 ### Change the override article
@@ -447,8 +432,8 @@ const threshold = 0.72; // 72% — lower = easier, higher = harder
 
 1. Create a new rules file e.g. `rules_twitter.json` (follow the pattern in `rules_reddit.json`)
 2. Add the ruleset to `manifest.json` under `declarative_net_request.rule_resources`
-3. Add a `shouldBlockTwitter()` function in `background.js`
-4. Call `updateRules()` to include it
+3. Add the site to `VIGIL_SITES` and `VIGIL_DEFAULT_SCHEDULE` in `schedule.js`
+4. Add it to the enable/disable lists and `redirectOpenTabs` in `updateRules()` in `background.js`, plus its host permissions in `manifest.json`
 
 ---
 
@@ -456,7 +441,7 @@ const threshold = 0.72; // 72% — lower = easier, higher = harder
 
 | Limitation | Detail |
 |---|---|
-| **Up to 60-second delay on schedule change** | The service worker checks rules every 60 seconds. Sites may remain blocked for up to 59 seconds after their unlock time, or unblocked for up to 59 seconds after their block time. |
+| **Same-day windows only** | A block's end time must be after its start time; overnight windows (e.g. 10 PM – 2 AM) aren't supported. |
 | **Pre-opened tabs take up to 60s to catch** | Tabs opened just before blocking starts are caught on the next alarm cycle, not instantly. |
 | **Focus Lock allows up to 3 sites maximum** | Dynamic rule IDs 2001–2003 are reserved for 3 allow rules. Increasing to 4+ requires adding more IDs. |
 | **Speech recognition requires Chrome/Brave** | The Web Speech API (`SpeechRecognition`) is not available in Firefox. |
@@ -541,6 +526,16 @@ node /path/to/vigil-tests.js
 - Custom mascot icon (grumpy medieval monk guard)
 - Midnight Vigil UI theme (deep navy + amber)
 - Manifest V3 with declarativeNetRequest
+
+### v1.2.0 — Editable schedule + orange redesign
+- **Changed:** Default schedule is now Mon–Fri 8:30 AM – 5:00 PM for both Reddit and YouTube; weekends fully open
+- **New:** Schedule editor in the popup (days, hours, on/off per site)
+- **New:** Loosening the schedule requires finishing the read-aloud challenge; tightening applies instantly
+- **New:** Exact-time boundary alarm so blocks start and end on the minute
+- **New:** Warm light theme with an orange accent across the popup, blocked page and override page
+- **Fix:** Blocked page shows the real opening time from the schedule instead of hard-coded times
+- **Fix:** Read-aloud no longer double-starts speech recognition after errors, and shows a clear message when the microphone is blocked or missing
+- **Fix:** Focus Lock blocked page no longer offers a 30-minute override that had no effect
 
 ### v1.1.0 — Focus Lock + Redesign
 - **New:** Focus Lock feature — lock all browsing to 1–3 allowed sites for a custom duration

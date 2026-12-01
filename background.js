@@ -1,6 +1,6 @@
 // =============================================
 // VIGIL - Background Service Worker
-// Schedule blocking + Focus Lock engine
+// Editable schedule blocking + Focus Lock engine
 // =============================================
 
 const REDDIT_RULESET  = 'ruleset_reddit';
@@ -13,22 +13,20 @@ const FOCUS_ALARM     = 'vigil_focus_end';
 const FOCUS_BLOCK_ID      = 2000;
 const FOCUS_ALLOW_BASE_ID = 2001; // 2001, 2002, 2003 for up to 3 allowed domains
 
-// ── Time helpers ──────────────────────────────────────────
+// ── Schedule helpers ──────────────────────────────────────
 
-function getLocalTime() {
-  const now = new Date();
-  return { dayOfWeek: now.getDay(), hour: now.getHours() };
+importScripts('schedule.js');
+
+const BOUNDARY_ALARM = 'vigil_boundary';
+
+async function getSchedule() {
+  const { [VIGIL_SCHEDULE_KEY]: stored } = await chrome.storage.local.get(VIGIL_SCHEDULE_KEY);
+  return VigilSchedule.normalize(stored);
 }
 
-function isWeekday(d) { return d >= 1 && d <= 5; }
-
-function shouldBlockReddit() {
-  return isWeekday(getLocalTime().dayOfWeek);
-}
-
-function shouldBlockYouTube() {
-  const { dayOfWeek, hour } = getLocalTime();
-  return isWeekday(dayOfWeek) && hour >= 1 && hour < 16;
+async function saveSchedule(schedule) {
+  await chrome.storage.local.set({ [VIGIL_SCHEDULE_KEY]: schedule });
+  await updateRules();
 }
 
 // ── Override helpers ──────────────────────────────────────
@@ -54,13 +52,15 @@ async function grantOverride(site) {
 // ── Schedule rule toggling ────────────────────────────────
 
 async function updateRules() {
+  const schedule = await getSchedule();
+  const now = new Date();
   const [redditOvr, youtubeOvr] = await Promise.all([
     hasActiveOverride('reddit'),
     hasActiveOverride('youtube'),
   ]);
 
-  const blockReddit  = shouldBlockReddit()  && !redditOvr;
-  const blockYoutube = shouldBlockYouTube() && !youtubeOvr;
+  const blockReddit  = VigilSchedule.isBlockedAt(schedule.reddit,  now) && !redditOvr;
+  const blockYoutube = VigilSchedule.isBlockedAt(schedule.youtube, now) && !youtubeOvr;
 
   try {
     await chrome.declarativeNetRequest.updateEnabledRulesets({
@@ -73,7 +73,38 @@ async function updateRules() {
   await redirectOpenTabs('reddit',  blockReddit);
   await redirectOpenTabs('youtube', blockYoutube);
 
+  await scheduleNextBoundary(schedule);
+
   console.log(`[Vigil] Schedule — Reddit: ${blockReddit ? 'BLOCKED' : 'open'}, YouTube: ${blockYoutube ? 'BLOCKED' : 'open'}`);
+}
+
+// Fire an alarm exactly when the next block starts/ends or an override expires,
+// so 8:30 means 8:30 (the 1-minute check stays as a safety net).
+async function scheduleNextBoundary(schedule) {
+  const now = new Date();
+  const { [OVERRIDE_KEY]: overrides = {} } = await chrome.storage.local.get(OVERRIDE_KEY);
+  const candidates = [
+    VigilSchedule.nextChange(schedule.reddit,  now),
+    VigilSchedule.nextChange(schedule.youtube, now),
+    ...Object.values(overrides).map(t => new Date(t)),
+  ].filter(t => t && t > now).map(t => t.getTime());
+  if (candidates.length === 0) { chrome.alarms.clear(BOUNDARY_ALARM); return; }
+  chrome.alarms.create(BOUNDARY_ALARM, { when: Math.min(...candidates) + 500 });
+}
+
+async function siteStatus(site, schedule, overrides) {
+  const now = new Date();
+  const override = await hasActiveOverride(site);
+  const scheduled = VigilSchedule.isBlockedAt(schedule[site], now);
+  const next = VigilSchedule.nextChange(schedule[site], now);
+  return {
+    blocked: scheduled && !override,
+    scheduled,
+    override,
+    overrideExpiry: override ? overrides[site] : null,
+    nextChange: next ? next.getTime() : null,
+    description: VigilSchedule.describe(schedule[site]),
+  };
 }
 
 // ── Open-tab redirect (schedule blocks) ──────────────────
@@ -212,7 +243,7 @@ async function redirectNonFocusTabs(allowedDomains) {
 chrome.alarms.create('vigil_check', { periodInMinutes: 1 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === 'vigil_check') {
+  if (alarm.name === 'vigil_check' || alarm.name === BOUNDARY_ALARM) {
     updateRules();
     // Check for expired focus session
     const focus = await getFocusStatus();
@@ -237,15 +268,54 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === 'GET_STATUS') {
     (async () => {
-      const [redditOvr, youtubeOvr] = await Promise.all([hasActiveOverride('reddit'), hasActiveOverride('youtube')]);
+      const schedule = await getSchedule();
       const { [OVERRIDE_KEY]: overrides = {} } = await chrome.storage.local.get(OVERRIDE_KEY);
+      const { [VIGIL_PENDING_KEY]: pending = null } = await chrome.storage.local.get(VIGIL_PENDING_KEY);
       const focus = await getFocusStatus();
       sendResponse({
-        reddit:  { blocked: shouldBlockReddit()  && !redditOvr,  override: redditOvr,  overrideExpiry: overrides.reddit  || null },
-        youtube: { blocked: shouldBlockYouTube() && !youtubeOvr, override: youtubeOvr, overrideExpiry: overrides.youtube || null },
+        reddit:  await siteStatus('reddit',  schedule, overrides),
+        youtube: await siteStatus('youtube', schedule, overrides),
+        schedule,
+        pendingSchedule: pending,
         focus,
       });
     })();
+    return true;
+  }
+
+  // --- Schedule editing ---
+  // Stricter (or equal) schedules apply immediately. Anything that loosens the
+  // schedule is parked as "pending" until the read-aloud challenge is completed.
+  if (msg.type === 'SAVE_SCHEDULE') {
+    (async () => {
+      const next = VigilSchedule.normalize(msg.schedule);
+      const error = VigilSchedule.validate(next);
+      if (error) return sendResponse({ success: false, error });
+      const current = await getSchedule();
+      if (VigilSchedule.isAtLeastAsStrict(current, next)) {
+        await chrome.storage.local.remove(VIGIL_PENDING_KEY);
+        await saveSchedule(next);
+        return sendResponse({ success: true, applied: true });
+      }
+      await chrome.storage.local.set({ [VIGIL_PENDING_KEY]: next });
+      sendResponse({ success: true, applied: false, needsChallenge: true });
+    })();
+    return true;
+  }
+
+  if (msg.type === 'APPLY_PENDING_SCHEDULE') {
+    (async () => {
+      const { [VIGIL_PENDING_KEY]: pending } = await chrome.storage.local.get(VIGIL_PENDING_KEY);
+      if (!pending) return sendResponse({ success: false, error: 'No schedule change is waiting.' });
+      await chrome.storage.local.remove(VIGIL_PENDING_KEY);
+      await saveSchedule(VigilSchedule.normalize(pending));
+      sendResponse({ success: true });
+    })();
+    return true;
+  }
+
+  if (msg.type === 'CANCEL_PENDING_SCHEDULE') {
+    chrome.storage.local.remove(VIGIL_PENDING_KEY).then(() => sendResponse({ success: true }));
     return true;
   }
 
@@ -270,5 +340,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
 // ── Init ──────────────────────────────────────────────────
 
-chrome.runtime.onInstalled.addListener(() => { updateRules(); });
+chrome.runtime.onInstalled.addListener(async () => {
+  // Seed the default schedule on first install (keeps a user's edits on update)
+  const { [VIGIL_SCHEDULE_KEY]: stored } = await chrome.storage.local.get(VIGIL_SCHEDULE_KEY);
+  if (!stored) await chrome.storage.local.set({ [VIGIL_SCHEDULE_KEY]: VIGIL_DEFAULT_SCHEDULE });
+  updateRules();
+});
 chrome.runtime.onStartup.addListener(() => { updateRules(); });

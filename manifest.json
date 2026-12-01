@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Vigil",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Keep watch over your time. Block distractions on your schedule.",
   "permissions": [
     "declarativeNetRequest",
@@ -53,7 +53,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["blocked.html", "override.html", "icons/*.png"],
+      "resources": ["blocked.html", "override.html", "schedule.js", "theme.css", "icons/*.png"],
       "matches": ["<all_urls>"]
     }
   ]

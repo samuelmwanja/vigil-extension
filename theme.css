@@ -1,0 +1,75 @@
+/* theme.css — Vigil shared design tokens (warm light + orange) */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap');
+
+:root{
+  --bg:#FFF7EF;
+  --bg-2:#FFEFE1;
+  --surface:#FFFFFF;
+  --sunk:#FFF3E8;
+  --line:#F1E0CF;
+  --line-2:#E8D1BB;
+
+  --ink:#2A1A0E;
+  --ink-2:#6B5646;
+  --ink-3:#A08A79;
+
+  --orange:#F26A1B;
+  --orange-2:#FF8A3D;
+  --orange-deep:#C9500C;
+  --orange-soft:#FFE3CC;
+  --orange-tint:#FFF0E3;
+  --grad:linear-gradient(135deg,#FF9A4D 0%,#F26A1B 55%,#E04E0C 100%);
+  --grad-text:linear-gradient(90deg,#F26A1B 0%,#FF9A3C 50%,#E8A33A 100%);
+
+  --green:#138A5A;
+  --green-soft:#E1F4EA;
+  --red:#D93F3F;
+  --red-soft:#FCE6E4;
+
+  --shadow-sm:0 1px 2px rgba(74,38,10,.06),0 1px 1px rgba(74,38,10,.04);
+  --shadow:0 6px 24px -8px rgba(160,72,14,.18),0 2px 6px rgba(74,38,10,.05);
+  --shadow-btn:0 8px 20px -6px rgba(242,106,27,.55);
+
+  --r-sm:10px;
+  --r:16px;
+  --r-lg:24px;
+
+  --display:'Bricolage Grotesque','Inter',system-ui,sans-serif;
+  --body:'Inter',system-ui,-apple-system,sans-serif;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:6px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:none;border-radius:999px;cursor:pointer;
+  font-family:var(--body);font-weight:600;
+  transition:transform .15s ease,box-shadow .2s ease,background .2s ease,opacity .2s;
+}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:var(--shadow-btn)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 12px 26px -8px rgba(242,106,27,.6)}
+.btn-primary:active{transform:translateY(0)}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:var(--shadow-sm)}
+.btn-ghost:hover{border-color:var(--orange-2);color:var(--orange-deep)}
+
+.pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 9px;border-radius:999px;
+  font-size:11px;font-weight:600;white-space:nowrap;
+}
+.pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill-locked{background:var(--orange-soft);color:var(--orange-deep)}
+.pill-open{background:var(--green-soft);color:var(--green)}
+.pill-override{background:#FFF4CC;color:#9A6B00}
+
+.grad-text{background:var(--grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+.site-glyph{
+  width:34px;height:34px;border-radius:11px;flex-shrink:0;
+  display:grid;place-items:center;
+  color:#fff;font-family:var(--display);font-weight:800;font-size:15px;
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.12);
+}
